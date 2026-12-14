@@ -1,4 +1,4 @@
-package com.example.projectjava.note;
+package projectjava;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 

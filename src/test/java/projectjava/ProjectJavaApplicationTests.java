@@ -1,12 +1,9 @@
-package com.example.projectjava;
+package projectjava;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.example.projectjava.auth.AuthService;
-import com.example.projectjava.auth.UserAccount;
-import com.example.projectjava.auth.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,7 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
-@SpringBootTest
+@SpringBootTest(classes = ProjectJavaApplication.class)
 class ProjectJavaApplicationTests {
 
 	@Autowired
@@ -60,3 +57,4 @@ class ProjectJavaApplicationTests {
 		assertEquals(HttpStatus.UNAUTHORIZED, invalidPassword.getStatusCode());
 	}
 }
+

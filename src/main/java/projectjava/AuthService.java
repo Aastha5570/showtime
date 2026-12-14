@@ -1,4 +1,4 @@
-package com.example.projectjava.auth;
+package projectjava;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -53,3 +53,4 @@ public class AuthService {
 		return email.trim().toLowerCase(Locale.ROOT);
 	}
 }
+

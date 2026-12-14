@@ -1,4 +1,4 @@
-package com.example.projectjava.note;
+package projectjava;
 
 import java.net.URI;
 import java.util.List;

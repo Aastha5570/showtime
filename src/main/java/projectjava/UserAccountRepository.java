@@ -1,4 +1,4 @@
-package com.example.projectjava.auth;
+package projectjava;
 
 import java.util.Optional;
 
@@ -9,3 +9,4 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, Long> 
 
 	boolean existsByEmail(String email);
 }
+

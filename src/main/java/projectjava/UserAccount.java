@@ -1,4 +1,4 @@
-package com.example.projectjava.auth;
+package projectjava;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -41,3 +41,4 @@ public class UserAccount {
 		return passwordHash;
 	}
 }
+

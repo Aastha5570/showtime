@@ -1,4 +1,4 @@
-package com.example.projectjava.auth;
+package projectjava;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -74,3 +74,4 @@ public class AuthController {
 	private record AuthResponse(String email) {
 	}
 }
+

@@ -1,4 +1,4 @@
-package com.example.projectjava.auth;
+package projectjava;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,3 +13,4 @@ public class AuthConfiguration {
 		return new BCryptPasswordEncoder();
 	}
 }
+

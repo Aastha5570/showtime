@@ -1,4 +1,4 @@
-package com.example.projectjava.note;
+package projectjava;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
