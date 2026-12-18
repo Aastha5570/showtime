@@ -1,5 +1,7 @@
 HELP.md
 target/
+showtime-db.mv.db
+showtime-db.trace.db
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

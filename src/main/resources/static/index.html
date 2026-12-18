@@ -20,10 +20,13 @@
       <kbd>⌘ K</kbd>
     </label>
     <div class="topbar-actions">
-      <button class="location-button" id="location-button" aria-label="Choose city">
+      <label class="location-button" aria-label="Choose city">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
-        <span id="current-city">Mumbai</span><span class="chevron">⌄</span>
-      </button>
+        <select id="city-select" aria-label="City">
+          <option>Mumbai</option><option>Bengaluru</option><option>All cities</option>
+        </select><span class="chevron">⌄</span>
+      </label>
+      <button class="bookings-button" id="my-bookings-button">My bookings</button>
       <button class="avatar-button" id="sign-in-button" aria-label="Sign in">A</button>
     </div>
   </header>
@@ -53,6 +56,21 @@
         <button class="category" data-category="Comedy"><span class="category-icon">☻</span>Comedy</button>
         <button class="category" data-category="Sports"><span class="category-icon">◎</span>Sports</button>
         <button class="category" data-category="Festivals"><span class="category-icon">✺</span>Festivals</button>
+      </div>
+      <div class="discovery-controls">
+        <div class="date-filters" id="date-filters" aria-label="Filter by date">
+          <button class="date-filter active" data-date="all">Any date</button>
+          <button class="date-filter" data-date="today">Today</button>
+          <button class="date-filter" data-date="weekend">This weekend</button>
+        </div>
+        <label class="sort-control">Sort by
+          <select id="sort-select">
+            <option value="recommended">Recommended</option>
+            <option value="date">Date</option>
+            <option value="price-low">Price: low to high</option>
+            <option value="price-high">Price: high to low</option>
+          </select>
+        </label>
       </div>
     </section>
 
@@ -86,6 +104,10 @@
   <dialog id="account-dialog" class="account-dialog">
     <button class="dialog-close" id="close-account" aria-label="Close">×</button>
     <div id="account-content"></div>
+  </dialog>
+  <dialog id="history-dialog" class="booking-dialog history-dialog">
+    <button class="dialog-close" id="close-history" aria-label="Close">×</button>
+    <div id="history-content"></div>
   </dialog>
   <div class="toast" id="toast" role="status"></div>
   <script src="/app.js" defer></script>

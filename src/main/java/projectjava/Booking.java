@@ -3,6 +3,8 @@ package projectjava;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -36,15 +38,45 @@ public class Booking {
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
 
+	@Column(name = "hold_expires_at")
+	private LocalDateTime holdExpiresAt;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, columnDefinition = "varchar(24) default 'CONFIRMED'")
+	private BookingStatus status = BookingStatus.CONFIRMED;
+
+	@Column(name = "payment_reference", length = 80)
+	private String paymentReference;
+
+	@Column(name = "paid_at")
+	private LocalDateTime paidAt;
+
 	protected Booking() {
 	}
 
-	public Booking(Event event, String customerName, String customerEmail, BigDecimal totalAmount) {
+	public Booking(Event event, String customerName, String customerEmail, BigDecimal totalAmount,
+			LocalDateTime holdExpiresAt) {
 		this.event = event;
 		this.customerName = customerName;
 		this.customerEmail = customerEmail;
 		this.totalAmount = totalAmount;
 		this.createdAt = LocalDateTime.now();
+		this.holdExpiresAt = holdExpiresAt;
+		this.status = BookingStatus.RESERVED;
+	}
+
+	public void confirmPayment(String paymentReference, LocalDateTime paidAt) {
+		this.status = BookingStatus.CONFIRMED;
+		this.paymentReference = paymentReference;
+		this.paidAt = paidAt;
+	}
+
+	public void markPaymentFailed() {
+		this.status = BookingStatus.PAYMENT_FAILED;
+	}
+
+	public void expire() {
+		this.status = BookingStatus.EXPIRED;
 	}
 
 	public Long getId() {
@@ -69,5 +101,21 @@ public class Booking {
 
 	public LocalDateTime getCreatedAt() {
 		return createdAt;
+	}
+
+	public LocalDateTime getHoldExpiresAt() {
+		return holdExpiresAt;
+	}
+
+	public BookingStatus getStatus() {
+		return status;
+	}
+
+	public String getPaymentReference() {
+		return paymentReference;
+	}
+
+	public LocalDateTime getPaidAt() {
+		return paidAt;
 	}
 }

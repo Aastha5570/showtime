@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
-	private static final String ACCOUNT_ID_SESSION_KEY = "accountId";
+	static final String ACCOUNT_ID_SESSION_KEY = "accountId";
 
 	private final AuthService authService;
 
