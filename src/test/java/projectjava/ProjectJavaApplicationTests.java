@@ -4,6 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,9 +32,23 @@ class ProjectJavaApplicationTests {
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
+	@Autowired
+	private EventBookingService eventBookingService;
+
+	@Autowired
+	private EventRepository eventRepository;
+
+	@Autowired
+	private BookingRepository bookingRepository;
+
+	@Autowired
+	private BookedSeatRepository bookedSeatRepository;
+
 	@BeforeEach
 	void clearAccounts() {
 		userAccountRepository.deleteAll();
+		bookedSeatRepository.deleteAll();
+		bookingRepository.deleteAll();
 	}
 
 	@Test
@@ -55,6 +77,64 @@ class ProjectJavaApplicationTests {
 
 		assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
 		assertEquals(HttpStatus.UNAUTHORIZED, invalidPassword.getStatusCode());
+	}
+
+	@Test
+	void booksSeatsAndRejectsAnAlreadyBookedSeat() {
+		Event event = eventRepository.findAll().getFirst();
+		EventBookingService.BookingConfirmation confirmation = eventBookingService.book(
+				event.getId(), "  Alex Morgan ", " ALEX@EXAMPLE.COM ", List.of("A1", "A2"));
+
+		assertEquals("Alex Morgan", confirmation.customerName());
+		assertEquals("alex@example.com", confirmation.customerEmail());
+		assertEquals(new BigDecimal("4998.00"), confirmation.totalAmount());
+		assertEquals(118, eventBookingService.getEvent(event.getId()).event().availableSeats());
+
+		ResponseStatusException unavailable = assertThrows(ResponseStatusException.class,
+				() -> eventBookingService.book(event.getId(), "Jamie", "jamie@example.com", List.of("A1")));
+		assertEquals(HttpStatus.CONFLICT, unavailable.getStatusCode());
+	}
+
+	@Test
+	void rejectsDuplicateSeatsInOneBooking() {
+		Event event = eventRepository.findAll().getFirst();
+
+		ResponseStatusException duplicateSeat = assertThrows(ResponseStatusException.class,
+				() -> eventBookingService.book(event.getId(), "Alex", "alex@example.com", List.of("A1", "A1")));
+
+		assertEquals(HttpStatus.BAD_REQUEST, duplicateSeat.getStatusCode());
+		assertEquals(0, bookingRepository.count());
+	}
+
+	@Test
+	void onlyOneConcurrentRequestCanBookTheSameSeat() throws Exception {
+		Event event = eventRepository.findAll().getFirst();
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		CountDownLatch ready = new CountDownLatch(2);
+		CountDownLatch start = new CountDownLatch(1);
+		try {
+			Future<Boolean> first = executor.submit(() -> tryBookSameSeat(event.getId(), ready, start));
+			Future<Boolean> second = executor.submit(() -> tryBookSameSeat(event.getId(), ready, start));
+			assertEquals(true, ready.await(5, TimeUnit.SECONDS));
+			start.countDown();
+
+			assertNotEquals(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS));
+			assertEquals(119, eventBookingService.getEvent(event.getId()).event().availableSeats());
+		} finally {
+			executor.shutdownNow();
+		}
+	}
+
+	private boolean tryBookSameSeat(Long eventId, CountDownLatch ready, CountDownLatch start) throws Exception {
+		ready.countDown();
+		start.await();
+		try {
+			eventBookingService.book(eventId, "Concurrent Guest", "guest@example.com", List.of("J12"));
+			return true;
+		} catch (ResponseStatusException conflict) {
+			assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+			return false;
+		}
 	}
 }
 

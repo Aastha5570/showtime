@@ -1,6 +1,8 @@
-# Project Java
+# Showtime — Event Booking Engine
 
-A Spring Boot REST API using Java, Spring Data JPA, and MySQL.
+A Spring Boot event-discovery and seat-booking application using Java, Spring
+Data JPA, and MySQL. The home page includes event search, category and city
+filters, seat selection, account signup/login, and booking confirmation.
 
 ## Requirements
 
@@ -23,8 +25,9 @@ Start the application in another terminal:
 .\mvnw.cmd spring-boot:run
 ```
 
-The API listens on `http://localhost:8080`. Create an account and log in; the
-login response sets a session cookie. Send that cookie when checking the
+Open `http://localhost:8080` for the website. Event listings are seeded on the
+first start. The API listens on the same origin. Create an account and log in;
+the login response sets a session cookie. Send that cookie when checking the
 current account or logging out:
 
 ```powershell
@@ -33,6 +36,18 @@ curl.exe -i -c cookies.txt -b cookies.txt -X POST http://localhost:8080/api/auth
 curl.exe -b cookies.txt http://localhost:8080/api/auth/me
 curl.exe -b cookies.txt -X POST http://localhost:8080/api/auth/logout
 ```
+
+The booking API is:
+
+- `GET /api/events` — list events and current seat availability
+- `GET /api/events/{id}` — event details and booked seat labels
+- `POST /api/bookings` — book 1–8 seats using `eventId`, `customerName`,
+  `customerEmail`, and a `seats` array (for example `["A1","A2"]`)
+
+Bookings are written transactionally while holding a database write lock on
+the event row. A unique event/seat constraint provides a second safeguard
+against double-booking when requests compete. Booking currently confirms a
+reservation directly; payment processing is not integrated.
 
 Passwords are stored as BCrypt hashes. Signup requires a valid email address
 and a password between 8 and 72 characters; login uses a server-side session.

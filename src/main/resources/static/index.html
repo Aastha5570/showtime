@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111114">
+  <meta name="description" content="Discover and book the best live events, movies, comedy and sports near you.">
+  <title>Showtime — Find your next big moment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Showtime home"><span class="brand-mark">s</span>showtime<span class="brand-dot">.</span></a>
+    <label class="searchbox">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+      <input id="search-input" type="search" placeholder="Search events, artists, venues..." aria-label="Search events">
+      <kbd>⌘ K</kbd>
+    </label>
+    <div class="topbar-actions">
+      <button class="location-button" id="location-button" aria-label="Choose city">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+        <span id="current-city">Mumbai</span><span class="chevron">⌄</span>
+      </button>
+      <button class="avatar-button" id="sign-in-button" aria-label="Sign in">A</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero-wrap">
+      <div class="hero" id="hero">
+        <div class="hero-image"></div>
+        <div class="hero-shade"></div>
+        <div class="hero-content">
+          <div class="eyebrow"><span class="live-dot"></span> THE CITY IS YOURS</div>
+          <h1>Make room<br>for <em>memories.</em></h1>
+          <p>From front-row nights to last-minute plans.<br>Your next story starts here.</p>
+          <button class="button button-primary" id="explore-button">Explore events <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="hero-caption"><span>01</span><span class="caption-line"></span><span>THE WEEKND · MUMBAI</span></div>
+        <div class="hero-pagination"><span class="active"></span><span></span><span></span></div>
+      </div>
+    </section>
+
+    <section class="category-section page-width" aria-label="Browse categories">
+      <div class="section-topline"><span>YOUR KIND OF PLANS</span><span class="muted">Pick a mood, we’ll find the moment.</span></div>
+      <div class="categories" id="categories">
+        <button class="category active" data-category="All"><span class="category-icon">✳</span>All events</button>
+        <button class="category" data-category="Concerts"><span class="category-icon">♫</span>Concerts</button>
+        <button class="category" data-category="Movies"><span class="category-icon">▣</span>Movies</button>
+        <button class="category" data-category="Comedy"><span class="category-icon">☻</span>Comedy</button>
+        <button class="category" data-category="Sports"><span class="category-icon">◎</span>Sports</button>
+        <button class="category" data-category="Festivals"><span class="category-icon">✺</span>Festivals</button>
+      </div>
+    </section>
+
+    <section class="events-section page-width" id="events-section">
+      <div class="section-heading">
+        <div><p class="section-kicker">CURATED FOR YOUR CITY</p><h2>Events worth <em>showing up for.</em></h2></div>
+        <button class="text-button" id="view-all-button">View all <span aria-hidden="true">→</span></button>
+      </div>
+      <div class="event-grid" id="event-grid" aria-live="polite">
+        <div class="loading-card">Finding the good stuff<span> · · ·</span></div>
+      </div>
+    </section>
+
+    <section class="bottom-banner page-width">
+      <div class="banner-star">✳</div>
+      <div><p class="section-kicker">GOOD PLANS, GOOD COMPANY</p><h2>Life’s better <em>live.</em></h2></div>
+      <p class="banner-copy">The best nights don’t happen by accident.<br>Find yours, and bring your people.</p>
+      <button class="button button-light" id="banner-explore">Find your next moment <span aria-hidden="true">↗</span></button>
+    </section>
+  </main>
+
+  <footer class="footer page-width">
+    <a class="brand" href="#"><span class="brand-mark">s</span>showtime<span class="brand-dot">.</span></a>
+    <span>Made for the moments that matter.</span><span>© 2026 Showtime</span>
+  </footer>
+
+  <dialog id="booking-dialog" class="booking-dialog">
+    <button class="dialog-close" id="close-dialog" aria-label="Close">×</button>
+    <div id="booking-content"></div>
+  </dialog>
+  <dialog id="account-dialog" class="account-dialog">
+    <button class="dialog-close" id="close-account" aria-label="Close">×</button>
+    <div id="account-content"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
