@@ -1,113 +1,377 @@
-# Showtime — Event Booking Engine
+# 🎬 Showtime — Event Discovery & Seat Booking Platform
 
-A Spring Boot event-discovery and seat-booking application using Java, Spring
-Data JPA, and H2 locally with optional MySQL. The home page includes event
-search, category, city, and cinema filters, browser-based nearby-cinema discovery, seat selection,
-account signup/login, Razorpay checkout, booking history, and printable tickets.
+**Discover events. Choose your seats. Book your experience.**
 
-## Requirements
+Showtime is a full-stack event discovery and ticket-booking application built with **Java, Spring Boot, Spring Data JPA, and modern web technologies**. It allows users to explore events, discover nearby cinemas, select seats, make secure online payments, and manage their bookings through a unified platform.
+
+The application features a responsive interface, real-time seat availability within the local application, secure authentication, and Razorpay payment integration.
+
+---
+
+## ✨ Key Features
+
+###  Event Discovery
+- Browse curated events and cinema schedules.
+- Search events by name and keywords.
+- Filter events by category, city, and cinema.
+- Explore event details, dates, venues, and availability.
+
+###  Nearby Cinema Discovery
+- Discover nearby cinemas using browser geolocation.
+- View cinema locations and coordinates.
+- Location access is requested only when users select **Near Me**.
+- User coordinates are not stored.
+
+###  Interactive Seat Booking
+- Interactive seat-selection interface.
+- View booked and available seats.
+- Reserve between 1 and 8 seats per booking.
+- Five-minute temporary seat reservations.
+- Database-level safeguards against duplicate bookings.
+
+###  User Authentication
+- Secure account registration and login.
+- Email validation.
+- BCrypt password hashing.
+- Server-side session management.
+- Personalized booking history.
+
+###  Secure Online Payments
+- Razorpay Checkout integration.
+- Test-mode payment support.
+- Server-side order creation.
+- HMAC signature verification.
+- Payment verification and capture through Razorpay.
+- Refund requests for captured payments when seats can no longer be allocated.
+
+###  Booking Management
+- View previous and current bookings.
+- Track booking and payment status.
+- Access printable tickets.
+- Manage bookings through an authenticated account.
+
+---
+
+##  Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Backend | Java, Spring Boot |
+| Data Access | Spring Data JPA, Hibernate |
+| Frontend | HTML, CSS, JavaScript |
+| Database | H2 Database, MySQL |
+| Authentication | Spring Security, BCrypt, HTTP Sessions |
+| Payments | Razorpay Checkout API |
+| Build Tool | Maven |
+| Testing | JUnit, Spring Boot Test |
+| Containerization | Docker, Docker Compose (optional) |
+
+---
+
+## Application Architecture
+
+```text
+                    SHOWTIME
+                       |
+          +------------+------------+
+          |                         |
+     Frontend                  Spring Boot
+   HTML / CSS / JS                 |
+          |                +-------+-------+
+          |                |               |
+          |           REST APIs       Spring Security
+          |                |               |
+          |           Service Layer   Authentication
+          |                |
+          |          Spring Data JPA
+          |                |
+          |          +-----+-----+
+          |          |           |
+          |         H2         MySQL
+          |
+          +-------- Razorpay Checkout
+                         |
+                   Payment Gateway
+```
+
+### Booking and Payment Flow
+
+1. User selects an event and available seats.
+2. Application creates a temporary seat reservation.
+3. Backend generates a Razorpay payment order.
+4. User completes payment through Razorpay Checkout.
+5. Backend verifies the payment signature.
+6. Payment is verified and captured.
+7. Booking is confirmed only after successful payment processing.
+8. User can access the confirmed ticket from booking history.
+
+---
+
+##  Getting Started
+
+### Prerequisites
 
 - JDK 25 or newer
+- Git
+- Internet connection for dependency downloads
+- Razorpay account (optional, for payment testing)
 
-The Maven wrapper is included, so a separate Maven installation is not needed.
-By default the app stores local data in an embedded H2 database, so Docker is
-not required to run the app. Cinema schedules are seeded sample data; they are
-not connected to a live cinema-distribution partner.
+**Note:** Maven Wrapper is included. Installing Maven separately is not required.
 
-## Run locally
+### 1. Clone the Repository
+
+```bash
+git clone <YOUR_REPOSITORY_URL>
+```
+
+### 2. Navigate to the Project
 
 ```powershell
-cd C:\Users\anshu\Documents\java\project-java
+cd project-java
+```
+
+### 3. Start the Application
+
+```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-Open `http://localhost:8080` for the website. Event listings are seeded on the
-first start and local database data persists across app restarts.
+### 4. Open the Application
 
-## Razorpay checkout
+Visit:
 
-Create Razorpay API keys in the Razorpay Dashboard. Start with **test-mode**
-keys. In PowerShell, set them in the same terminal before starting Spring Boot:
+http://localhost:8080
+
+The application uses an embedded H2 database by default. Sample event listings are seeded on the first startup, and local data persists across restarts.
+
+---
+
+## 💳 Razorpay Integration
+
+Showtime supports Razorpay Checkout for online ticket payments.
+
+### Step 1: Generate API Keys
+
+1. Sign in to the [Razorpay Dashboard](https://dashboard.razorpay.com/).
+2. Switch to **Test Mode**.
+3. Navigate to Account & Settings → API Keys.
+4. Generate test API keys.
+
+### Step 2: Configure Environment Variables
+
+Set the credentials in PowerShell:
 
 ```powershell
 $env:RAZORPAY_KEY_ID = "rzp_test_your_key_id"
 $env:RAZORPAY_KEY_SECRET = "your_test_key_secret"
+```
+
+### Step 3: Start the Application
+
+```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-The secret is used only by the server; never put it in `app.js`, commit it, or
-share it in chat. The browser uses Razorpay Checkout with the public key ID.
-The server creates the order, verifies the checkout HMAC, verifies/captures
-the payment through Razorpay, and only then confirms the booking. If a
-captured payment arrives after its seats have been released, the app requests a
-refund through Razorpay.
+The public Key ID is used by the browser, while the secret remains exclusively on the server.
 
-For production, use live keys stored in your hosting provider's secret manager,
-an HTTPS site, and a public webhook endpoint. Configure a Razorpay webhook at
-`/api/payments/razorpay/webhook`, subscribe to `payment.captured` and
-`payment.failed`, and set `RAZORPAY_WEBHOOK_SECRET`. Do not use live keys until
-your Razorpay account is activated and you have tested the end-to-end flow.
+### Payment Security
 
-To use MySQL instead, start Docker Desktop and run:
+- Server-side Razorpay order creation.
+- HMAC-based payment signature verification.
+- Server-side payment verification and capture.
+- Webhook signature verification.
+- Refund handling for payments received after seat reservations expire.
+
+**Important:** Never expose your Razorpay Key Secret in frontend JavaScript or commit credentials to GitHub.
+
+For production deployment, configure HTTPS, live credentials through a secret manager, and a publicly accessible webhook endpoint:
+
+```text
+/api/payments/razorpay/webhook
+```
+
+Subscribe to:
+
+- `payment.captured`
+- `payment.failed`
+
+Configure `RAZORPAY_WEBHOOK_SECRET` separately.
+
+---
+
+##  Database Configuration
+
+### Default: H2 Database
+
+No additional database installation is required.
+
+The application automatically uses an embedded H2 database for local development.
+
+### Optional: MySQL with Docker
+
+Start Docker Desktop and execute:
 
 ```powershell
 docker compose up -d
+```
+
+Configure the database:
+
+```powershell
 $env:MYSQL_URL = "jdbc:mysql://localhost:3307/project_java?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+
 $env:MYSQL_USER = "project_user"
 $env:MYSQL_PASSWORD = "local_password"
+```
+
+Start the application:
+
+```powershell
 .\mvnw.cmd spring-boot:run
 ```
 
-The API listens on the same origin. Create an account and log in; the login
-response sets a session cookie. Send that cookie when checking the current
-account or logging out:
+MySQL is published on port `3307` by default to avoid conflicts with an existing MySQL installation.
 
-```powershell
-curl.exe -i -c cookies.txt -X POST http://localhost:8080/api/auth/signup -H "Content-Type: application/json" -d '{"email":"person@example.com","password":"correct-horse"}'
-curl.exe -i -c cookies.txt -b cookies.txt -X POST http://localhost:8080/api/auth/login -H "Content-Type: application/json" -d '{"email":"person@example.com","password":"correct-horse"}'
-curl.exe -b cookies.txt http://localhost:8080/api/auth/me
-curl.exe -b cookies.txt -X POST http://localhost:8080/api/auth/logout
+**Note:** Default credentials are intended for local development only.
+
+---
+
+## 📡 REST API Documentation
+
+All APIs are available under the `/api` prefix.
+
+### Authentication APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/signup` | Register a new account |
+| POST | `/api/auth/login` | Authenticate user |
+| GET | `/api/auth/me` | Get current account |
+| POST | `/api/auth/logout` | End user session |
+
+### Event & Cinema APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/events` | Retrieve all events |
+| GET | `/api/events/{id}` | Retrieve event details |
+| GET | `/api/cinemas?city=Mumbai` | Retrieve cinemas by city |
+
+### Booking APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/bookings` | Reserve selected seats |
+| POST | `/api/bookings/{id}/payment-order` | Create or reuse payment order |
+| POST | `/api/bookings/{id}/payment-confirmation` | Verify payment and confirm booking |
+| GET | `/api/bookings/mine` | Retrieve account booking history |
+
+### Payment APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/payments/razorpay/webhook` | Process Razorpay payment webhooks |
+
+### Additional API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| Existing API | `/api/notes` | Notes API |
+
+**Booking Request Example**
+
+```json
+{
+  "eventId": 1,
+  "customerName": "Aastha Gupta",
+  "customerEmail": "aasthagupta5570@example.com",
+  "seats": ["J1", "J2"]
+}
 ```
 
-The booking API is:
+Seat reservations are held for five minutes.
 
-- `GET /api/events` — list events and current seat availability
-- `GET /api/events/{id}` — event details and booked seat labels
-- `GET /api/cinemas?city=Mumbai` — cinema locations and coordinates
-- `POST /api/bookings` — hold 1–8 seats for five minutes using `eventId`,
-  `customerName`, `customerEmail`, and a `seats` array (for example
-  `["A1","A2"]`)
-- `POST /api/bookings/{id}/payment-order` — create or reuse the Razorpay order
-  (send the reservation's `X-Booking-Token` header unless signed in with the
-  booking email)
-- `POST /api/bookings/{id}/payment-confirmation` — verify a Razorpay Checkout
-  payment response (requires the same authorization)
-- `POST /api/payments/razorpay/webhook` — verify captured/failed payment events
-- `GET /api/bookings/mine` — view tickets and booking status for the signed-in
-  account's email
+For payment-related booking requests, the reservation authorization must also be supplied using the `X-Booking-Token` header unless the authenticated account matches the booking email.
 
-Seat holds and payment confirmation are written transactionally while holding
-a database write lock on the event row. A unique event/seat constraint provides
-a second safeguard against double-booking when requests compete. Nearby cinema
-discovery uses browser geolocation only after the visitor selects “Near me”;
-coordinates are not stored. Live cinema listings require an authorized
-distribution/inventory feed, which is not included.
+---
 
-Passwords are stored as BCrypt hashes. Signup requires a valid email address
-and a password between 8 and 72 characters; login uses a server-side session.
-The notes API remains available at `/api/notes`.
+##  Security & Reliability
 
-MySQL connection values can be overridden with `MYSQL_URL`, `MYSQL_USER`, and
-`MYSQL_PASSWORD`. Docker Compose publishes MySQL on port `3307` by default so
-it can run alongside a local MySQL server using `3306`; override this with
-`MYSQL_PORT` if needed. The default credentials are for local development only.
-If you use an existing MySQL server, create the `project_java` database and
-configure those environment variables before starting the application.
+Showtime incorporates multiple security and consistency measures:
 
-## Run tests
+- BCrypt password hashing.
+- Server-side session authentication.
+- Secure handling of Razorpay credentials.
+- HMAC verification of payment responses.
+- Transactional seat reservation and payment confirmation.
+- Database write locking on event records.
+- Unique event/seat constraints to prevent duplicate bookings.
+- Temporary seat holds with automatic expiration.
+- Refund requests when captured payments cannot be matched to valid reservations.
+
+---
+
+##  Running Tests
+
+Execute the following command:
 
 ```powershell
 .\mvnw.cmd test
 ```
 
-Tests use an in-memory H2 database and do not require MySQL to be running.
+The test suite uses an in-memory H2 database and does not require MySQL or Docker.
+
+---
+
+##  Project Highlights
+
+| Feature | Implementation |
+|---|---|
+| Event Discovery | Search and filtering |
+| Cinema Discovery | Browser geolocation |
+| Seat Management | Temporary seat reservations |
+| Authentication | BCrypt and server sessions |
+| Payment Processing | Razorpay integration |
+| Database | H2 / MySQL |
+| Booking Security | Transactions and unique constraints |
+| Ticket Management | Booking history and printable tickets |
+
+---
+
+## ⚠️ Current Limitations
+
+- Cinema schedules and event listings are seeded sample data.
+- Cinema inventory is not connected to a live cinema-distribution partner.
+- Live cinema availability requires an authorized distribution feed.
+- Nearby cinema discovery depends on browser geolocation permissions.
+- Razorpay payments require valid API credentials.
+
+---
+
+##  Future Enhancements
+
+- Live cinema and event inventory integration.
+- Email booking confirmations and ticket delivery.
+- QR-code-based ticket verification.
+- Admin dashboard for event and cinema management.
+- Advanced event recommendations.
+- Analytics dashboard for booking trends.
+- Cloud deployment and production monitoring.
+
+---
+
+##  Developer
+
+**Showtime — Event Discovery & Seat Booking Platform**
+
+Built using Java, Spring Boot, Spring Data JPA, and Razorpay.
+
+---
+
+##  License
+
+This project is developed for educational and demonstration purposes. Add an appropriate open-source license before distributing it publicly.
+
+---
+
+**Showtime — Your Next Experience Starts Here.** 🎬
