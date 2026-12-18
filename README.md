@@ -1,54 +1,25 @@
-# 🎬 Showtime — Event Discovery & Seat Booking Platform
+# 🎬 Showtime — High-Concurrency & Backend Systems (EVENT BOOKING ENGINE)
+
+Showtime is my first trial case project using SprintBoot & Docker that handed successfully after learning these technologies from past 3 months 
+-Dedication -Practice -Innovation & -Believe is all you need 
 
 **Discover events. Choose your seats. Book your experience.**
 
+A test* case of BookMyShow like website clone using java
 Showtime is a full-stack event discovery and ticket-booking application built with **Java, Spring Boot, Spring Data JPA, and modern web technologies**. It allows users to explore events, discover nearby cinemas, select seats, make secure online payments, and manage their bookings through a unified platform.
 
 The application features a responsive interface, real-time seat availability within the local application, secure authentication, and Razorpay payment integration.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-###  Event Discovery
-- Browse curated events and cinema schedules.
-- Search events by name and keywords.
-- Filter events by category, city, and cinema.
-- Explore event details, dates, venues, and availability.
-
-###  Nearby Cinema Discovery
-- Discover nearby cinemas using browser geolocation.
-- View cinema locations and coordinates.
-- Location access is requested only when users select **Near Me**.
-- User coordinates are not stored.
-
-###  Interactive Seat Booking
-- Interactive seat-selection interface.
-- View booked and available seats.
-- Reserve between 1 and 8 seats per booking.
-- Five-minute temporary seat reservations.
-- Database-level safeguards against duplicate bookings.
-
-###  User Authentication
-- Secure account registration and login.
-- Email validation.
-- BCrypt password hashing.
-- Server-side session management.
-- Personalized booking history.
-
-###  Secure Online Payments
-- Razorpay Checkout integration.
-- Test-mode payment support.
-- Server-side order creation.
-- HMAC signature verification.
-- Payment verification and capture through Razorpay.
-- Refund requests for captured payments when seats can no longer be allocated.
-
-###  Booking Management
-- View previous and current bookings.
-- Track booking and payment status.
-- Access printable tickets.
-- Manage bookings through an authenticated account.
+- **Event Discovery:** Search and filter events by category, city, and cinema.
+- **Nearby Cinemas:** Discover nearby cinemas using geolocation.
+- **Seat Booking:** Interactive seat selection and temporary reservations.
+- **Authentication:** Secure signup, login, and session management.
+- **Payments:** Razorpay integration with secure payment verification.
+- **Booking Management:** Booking history and printable tickets.
 
 ---
 
