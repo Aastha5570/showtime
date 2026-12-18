@@ -1,0 +1,11 @@
+package com.showtime;
+
+public enum BookingStatus {
+	RESERVED,
+	PAYMENT_FAILED,
+	CONFIRMED,
+	EXPIRED,
+	REFUND_PENDING,
+	REFUND_PROCESSING,
+	REFUNDED
+}
