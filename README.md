@@ -1,8 +1,9 @@
 # Showtime — Event Booking Engine
 
 A Spring Boot event-discovery and seat-booking application using Java, Spring
-Data JPA, and MySQL. The home page includes event search, category and city
-filters, seat selection, account signup/login, and booking confirmation.
+Data JPA, and H2 locally with optional MySQL. The home page includes event
+search, category, city, and cinema filters, browser-based nearby-cinema discovery, seat selection,
+account signup/login, Razorpay checkout, booking history, and printable tickets.
 
 ## Requirements
 
@@ -10,7 +11,8 @@ filters, seat selection, account signup/login, and booking confirmation.
 
 The Maven wrapper is included, so a separate Maven installation is not needed.
 By default the app stores local data in an embedded H2 database, so Docker is
-not required to run the demo.
+not required to run the app. Cinema schedules are seeded sample data; they are
+not connected to a live cinema-distribution partner.
 
 ## Run locally
 
@@ -21,6 +23,30 @@ cd C:\Users\anshu\Documents\java\project-java
 
 Open `http://localhost:8080` for the website. Event listings are seeded on the
 first start and local database data persists across app restarts.
+
+## Razorpay checkout
+
+Create Razorpay API keys in the Razorpay Dashboard. Start with **test-mode**
+keys. In PowerShell, set them in the same terminal before starting Spring Boot:
+
+```powershell
+$env:RAZORPAY_KEY_ID = "rzp_test_your_key_id"
+$env:RAZORPAY_KEY_SECRET = "your_test_key_secret"
+.\mvnw.cmd spring-boot:run
+```
+
+The secret is used only by the server; never put it in `app.js`, commit it, or
+share it in chat. The browser uses Razorpay Checkout with the public key ID.
+The server creates the order, verifies the checkout HMAC, verifies/captures
+the payment through Razorpay, and only then confirms the booking. If a
+captured payment arrives after its seats have been released, the app requests a
+refund through Razorpay.
+
+For production, use live keys stored in your hosting provider's secret manager,
+an HTTPS site, and a public webhook endpoint. Configure a Razorpay webhook at
+`/api/payments/razorpay/webhook`, subscribe to `payment.captured` and
+`payment.failed`, and set `RAZORPAY_WEBHOOK_SECRET`. Do not use live keys until
+your Razorpay account is activated and you have tested the end-to-end flow.
 
 To use MySQL instead, start Docker Desktop and run:
 
@@ -47,18 +73,25 @@ The booking API is:
 
 - `GET /api/events` — list events and current seat availability
 - `GET /api/events/{id}` — event details and booked seat labels
+- `GET /api/cinemas?city=Mumbai` — cinema locations and coordinates
 - `POST /api/bookings` — hold 1–8 seats for five minutes using `eventId`,
   `customerName`, `customerEmail`, and a `seats` array (for example
   `["A1","A2"]`)
-- `POST /api/bookings/{id}/mock-payment` — simulate success or failure with
-  `{"simulateSuccess":true}`; retry is allowed until the seat hold expires
+- `POST /api/bookings/{id}/payment-order` — create or reuse the Razorpay order
+  (send the reservation's `X-Booking-Token` header unless signed in with the
+  booking email)
+- `POST /api/bookings/{id}/payment-confirmation` — verify a Razorpay Checkout
+  payment response (requires the same authorization)
+- `POST /api/payments/razorpay/webhook` — verify captured/failed payment events
 - `GET /api/bookings/mine` — view tickets and booking status for the signed-in
   account's email
 
 Seat holds and payment confirmation are written transactionally while holding
 a database write lock on the event row. A unique event/seat constraint provides
-a second safeguard against double-booking when requests compete. The checkout
-is a mock gateway: it never takes card details or charges money.
+a second safeguard against double-booking when requests compete. Nearby cinema
+discovery uses browser geolocation only after the visitor selects “Near me”;
+coordinates are not stored. Live cinema listings require an authorized
+distribution/inventory feed, which is not included.
 
 Passwords are stored as BCrypt hashes. Signup requires a valid email address
 and a password between 8 and 72 characters; login uses a server-side session.

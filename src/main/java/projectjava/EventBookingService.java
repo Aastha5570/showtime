@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
@@ -76,38 +75,14 @@ public class EventBookingService {
 
 		BigDecimal totalAmount = event.getPrice().multiply(BigDecimal.valueOf(seats.size()));
 		LocalDateTime holdExpiresAt = now.plusMinutes(HOLD_MINUTES);
+		String reservationToken = BookingToken.create();
 		Booking booking = bookingRepository.saveAndFlush(new Booking(event, customerName.trim(),
-				customerEmail.trim().toLowerCase(Locale.ROOT), totalAmount, holdExpiresAt));
+				customerEmail.trim().toLowerCase(Locale.ROOT), totalAmount, holdExpiresAt,
+				BookingToken.hash(reservationToken)));
 		bookedSeatRepository.saveAll(seats.stream().map(seat -> new BookedSeat(event, booking, seat)).toList());
 		return new SeatHold(booking.getId(), event.getTitle(), seats, totalAmount,
-				booking.getCustomerName(), booking.getCustomerEmail(), holdExpiresAt, BookingStatus.RESERVED);
-	}
-
-	@Transactional
-	public PaymentResult processMockPayment(Long bookingId, boolean simulateSuccess) {
-		Booking firstRead = bookingRepository.findById(bookingId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
-		eventRepository.findByIdForUpdate(firstRead.getEvent().getId())
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
-		Booking booking = bookingRepository.findByIdForUpdate(bookingId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
-		LocalDateTime now = LocalDateTime.now();
-
-		if (booking.getStatus() == BookingStatus.CONFIRMED) {
-			return toPaymentResult(booking);
-		}
-		if (booking.getStatus() == BookingStatus.EXPIRED
-				|| booking.getHoldExpiresAt() == null || !booking.getHoldExpiresAt().isAfter(now)) {
-			booking.expire();
-			bookedSeatRepository.deleteAllForBooking(bookingId);
-			return toPaymentResult(booking);
-		}
-		if (simulateSuccess) {
-			booking.confirmPayment("MOCK-" + UUID.randomUUID(), now);
-		} else {
-			booking.markPaymentFailed();
-		}
-		return toPaymentResult(booking);
+				booking.getCustomerName(), booking.getCustomerEmail(), holdExpiresAt,
+				BookingStatus.RESERVED, reservationToken);
 	}
 
 	@Transactional(readOnly = true)
@@ -125,16 +100,12 @@ public class EventBookingService {
 	}
 
 	private EventSummary toSummary(Event event, int bookedSeats) {
+		Cinema cinema = event.getCinema();
 		return new EventSummary(event.getId(), event.getTitle(), event.getCategory(), event.getVenue(),
 				event.getCity(), event.getStartsAt(), event.getPrice(), event.getImageUrl(), event.getDescription(),
 				event.getCapacity(), bookedSeats, Math.max(0, event.getCapacity() - bookedSeats),
-				event.isFeatured());
-	}
-
-	private PaymentResult toPaymentResult(Booking booking) {
-		return new PaymentResult(booking.getId(), booking.getEvent().getTitle(),
-				bookedSeatRepository.findSeatLabelsByBookingId(booking.getId()), booking.getTotalAmount(),
-				booking.getStatus(), booking.getPaymentReference(), booking.getHoldExpiresAt());
+				event.isFeatured(), cinema == null ? null : cinema.getId(),
+				cinema == null ? null : cinema.getName(), cinema == null ? null : cinema.getArea());
 	}
 
 	private BookingView toBookingView(Booking booking, LocalDateTime now) {
@@ -152,18 +123,16 @@ public class EventBookingService {
 
 	public record EventSummary(Long id, String title, String category, String venue, String city,
 			java.time.LocalDateTime startsAt, BigDecimal price, String imageUrl, String description,
-			int capacity, int bookedSeats, int availableSeats, boolean featured) {
+			int capacity, int bookedSeats, int availableSeats, boolean featured, Long cinemaId,
+			String cinemaName, String cinemaArea) {
 	}
 
 	public record EventDetails(EventSummary event, List<String> bookedSeats) {
 	}
 
 	public record SeatHold(Long bookingId, String eventTitle, List<String> seats, BigDecimal totalAmount,
-			String customerName, String customerEmail, LocalDateTime holdExpiresAt, BookingStatus status) {
-	}
-
-	public record PaymentResult(Long bookingId, String eventTitle, List<String> seats, BigDecimal totalAmount,
-			BookingStatus status, String paymentReference, LocalDateTime holdExpiresAt) {
+			String customerName, String customerEmail, LocalDateTime holdExpiresAt, BookingStatus status,
+			String reservationToken) {
 	}
 
 	public record BookingView(Long bookingId, String eventTitle, String category, String venue, String city,

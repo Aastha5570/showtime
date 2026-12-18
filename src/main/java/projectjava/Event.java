@@ -5,9 +5,12 @@ import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -47,11 +50,20 @@ public class Event {
 	@Column(nullable = false)
 	private boolean featured;
 
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "cinema_id")
+	private Cinema cinema;
+
 	protected Event() {
 	}
 
 	public Event(String title, String category, String venue, String city, LocalDateTime startsAt,
 			BigDecimal price, String imageUrl, String description, int capacity, boolean featured) {
+		this(title, category, venue, city, startsAt, price, imageUrl, description, capacity, featured, null);
+	}
+
+	public Event(String title, String category, String venue, String city, LocalDateTime startsAt,
+			BigDecimal price, String imageUrl, String description, int capacity, boolean featured, Cinema cinema) {
 		this.title = title;
 		this.category = category;
 		this.venue = venue;
@@ -62,6 +74,7 @@ public class Event {
 		this.description = description;
 		this.capacity = capacity;
 		this.featured = featured;
+		this.cinema = cinema;
 	}
 
 	public Long getId() {
@@ -106,5 +119,13 @@ public class Event {
 
 	public boolean isFeatured() {
 		return featured;
+	}
+
+	public Cinema getCinema() {
+		return cinema;
+	}
+
+	void setCinema(Cinema cinema) {
+		this.cinema = cinema;
 	}
 }

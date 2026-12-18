@@ -1,11 +1,19 @@
 package projectjava;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.HexFormat;
 import java.time.LocalDateTime;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -17,11 +25,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
 @SpringBootTest(classes = ProjectJavaApplication.class)
+@AutoConfigureMockMvc
 class ProjectJavaApplicationTests {
 
 	@Autowired
@@ -44,6 +55,18 @@ class ProjectJavaApplicationTests {
 
 	@Autowired
 	private BookedSeatRepository bookedSeatRepository;
+
+	@Autowired
+	private RazorpayPaymentService razorpayPaymentService;
+
+	@Autowired
+	private BookingPaymentStateService bookingPaymentStateService;
+
+	@Autowired
+	private CinemaRepository cinemaRepository;
+
+	@Autowired
+	private MockMvc mockMvc;
 
 	@BeforeEach
 	void clearAccounts() {
@@ -139,25 +162,52 @@ class ProjectJavaApplicationTests {
 	}
 
 	@Test
-	void paymentFailureCanRetryAndSuccessfulPaymentIsIdempotent() {
+	void checkoutRequiresRazorpayCredentialsInsteadOfFallingBackToFakePayment() {
 		Event event = eventRepository.findAll().getFirst();
 		EventBookingService.SeatHold hold = eventBookingService.reserveSeats(
 				event.getId(), "Alex Morgan", "alex@example.com", List.of("B3"));
 
-		EventBookingService.PaymentResult failed = eventBookingService.processMockPayment(hold.bookingId(), false);
-		assertEquals(BookingStatus.PAYMENT_FAILED, failed.status());
+		ResponseStatusException unconfigured = assertThrows(ResponseStatusException.class,
+				() -> razorpayPaymentService.createOrder(hold.bookingId()));
+
+		assertEquals(HttpStatus.SERVICE_UNAVAILABLE, unconfigured.getStatusCode());
 		assertEquals(119, eventBookingService.getEvent(event.getId()).event().availableSeats());
+	}
 
-		EventBookingService.PaymentResult paid = eventBookingService.processMockPayment(hold.bookingId(), true);
-		assertEquals(BookingStatus.CONFIRMED, paid.status());
-		assertEquals(List.of("B3"), paid.seats());
-		assertEquals(true, paid.paymentReference().startsWith("MOCK-"));
+	@Test
+	void verifiesRazorpayCheckoutSignaturesWithHmacSha256() throws Exception {
+		String message = "order_test_123|pay_test_456";
+		String secret = "local-test-secret";
+		Mac mac = Mac.getInstance("HmacSHA256");
+		mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+		String signature = HexFormat.of().formatHex(mac.doFinal(message.getBytes(StandardCharsets.UTF_8)));
 
-		EventBookingService.PaymentResult repeated = eventBookingService.processMockPayment(hold.bookingId(), false);
-		assertEquals(BookingStatus.CONFIRMED, repeated.status());
-		assertEquals(paid.paymentReference(), repeated.paymentReference());
-		assertEquals(BookingStatus.CONFIRMED,
-				eventBookingService.getBookingsForEmail("ALEX@example.com").getFirst().status());
+		assertEquals(true, RazorpayGateway.verifyHmac(message, signature, secret));
+		assertEquals(false, RazorpayGateway.verifyHmac(message, signature + "0", secret));
+	}
+
+	@Test
+	void movieListingsAreGroupedByCinema() {
+		List<EventBookingService.EventSummary> movies = eventBookingService.getEvents().stream()
+				.filter(event -> "Movies".equals(event.category()))
+				.toList();
+
+		assertEquals(5, cinemaRepository.count());
+		assertTrue(movies.size() >= 15);
+		assertTrue(movies.stream().allMatch(event -> event.cinemaId() != null && event.cinemaName() != null));
+	}
+
+	@Test
+	void paymentOrdersRequireTheReservationToken() throws Exception {
+		Event event = eventRepository.findAll().getFirst();
+		EventBookingService.SeatHold hold = eventBookingService.reserveSeats(
+				event.getId(), "Alex Morgan", "alex@example.com", List.of("D4"));
+
+		mockMvc.perform(post("/api/bookings/{bookingId}/payment-order", hold.bookingId()))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/bookings/{bookingId}/payment-order", hold.bookingId())
+				.header("X-Booking-Token", hold.reservationToken()))
+				.andExpect(status().isServiceUnavailable());
 	}
 
 	@Test
@@ -174,6 +224,31 @@ class ProjectJavaApplicationTests {
 
 		assertNotEquals(hold.bookingId(), nextCustomer.bookingId());
 		assertEquals(BookingStatus.EXPIRED, bookingRepository.findById(hold.bookingId()).orElseThrow().getStatus());
+	}
+
+	@Test
+	void lateCapturedPaymentIsRefundedInsteadOfConfirmingReleasedSeats() {
+		Event event = eventRepository.findAll().getFirst();
+		EventBookingService.SeatHold hold = eventBookingService.reserveSeats(
+				event.getId(), "Alex Morgan", "alex@example.com", List.of("E5"));
+		bookingPaymentStateService.attachOrder(hold.bookingId(), "order_test_123");
+		jdbcTemplate.update("UPDATE bookings SET hold_expires_at = ? WHERE id = ?",
+				java.sql.Timestamp.valueOf(LocalDateTime.now().minusMinutes(1)), hold.bookingId());
+
+		BookingPaymentStateService.PaymentState captured = bookingPaymentStateService.recordCapturedPayment(
+				hold.bookingId(), "order_test_123", "pay_test_456");
+		BookingPaymentStateService.RefundClaim firstClaim =
+				bookingPaymentStateService.claimRefund(hold.bookingId(), "pay_test_456");
+		BookingPaymentStateService.RefundClaim duplicateClaim =
+				bookingPaymentStateService.claimRefund(hold.bookingId(), "pay_test_456");
+
+		assertEquals(BookingStatus.REFUND_PENDING, captured.status());
+		assertEquals(BookingStatus.REFUND_PROCESSING, firstClaim.state().status());
+		assertTrue(firstClaim.claimed());
+		assertFalse(duplicateClaim.claimed());
+		assertEquals(BookingStatus.REFUNDED,
+				bookingPaymentStateService.completeRefund(hold.bookingId(), "pay_test_456", "rfnd_test_789").status());
+		assertEquals(120, eventBookingService.getEvent(event.getId()).event().availableSeats());
 	}
 }
 

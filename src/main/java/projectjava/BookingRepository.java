@@ -18,6 +18,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
 	List<Booking> findAllByCustomerEmailOrderByCreatedAtDesc(String customerEmail);
 
+	java.util.Optional<Booking> findByGatewayOrderId(String gatewayOrderId);
+
 	@Modifying
 	@Query("""
 			update Booking booking set booking.status = :expired

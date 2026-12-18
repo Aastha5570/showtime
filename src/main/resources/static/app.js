@@ -1,14 +1,15 @@
 const state = {
   events: [],
+  cinemas: [],
   category: "All",
   city: "Mumbai",
+  cinemaId: "",
   search: "",
   dateFilter: "all",
   sort: "recommended",
   selectedSeats: new Set(),
   currentEvent: null,
   currentHold: null,
-  paymentOutcome: true,
   holdTimer: null,
   accountMode: "login",
   accountEmail: null,
@@ -70,7 +71,7 @@ function eventCard(event) {
       </div>
       <div class="event-info">
         <h3 title="${escapeHtml(event.title)}">${escapeHtml(event.title)}</h3>
-        <div class="event-venue">${escapeHtml(event.venue)} · ${escapeHtml(event.city)}</div>
+        <div class="event-venue">${escapeHtml(event.cinemaName ? `${event.cinemaName} · ${event.cinemaArea}` : event.venue)} · ${escapeHtml(event.city)}</div>
         <div class="event-meta">
           <span class="event-price">${currency.format(event.price)} <small>onwards</small></span>
           <span class="availability ${availability}">${availabilityLabel}</span>
@@ -93,13 +94,14 @@ function renderEvents() {
   const filtered = state.events.filter((event) => {
     const matchesCategory = state.category === "All" || event.category === state.category;
     const matchesCity = state.city === "All cities" || event.city === state.city;
+    const matchesCinema = !state.cinemaId || String(event.cinemaId) === String(state.cinemaId);
     const matchesSearch = !query || [event.title, event.category, event.venue, event.city]
       .some((value) => value.toLowerCase().includes(query));
     const startsAt = new Date(event.startsAt);
     const matchesDate = state.dateFilter === "all"
       || (state.dateFilter === "today" && startsAt >= todayStart && startsAt < todayEnd)
       || (state.dateFilter === "weekend" && startsAt >= weekendStart && startsAt < weekendEnd);
-    return matchesCategory && matchesCity && matchesSearch && matchesDate;
+    return matchesCategory && matchesCity && matchesCinema && matchesSearch && matchesDate;
   }).sort((first, second) => {
     if (state.sort === "date") return new Date(first.startsAt) - new Date(second.startsAt);
     if (state.sort === "price-low") return first.price - second.price;
@@ -129,6 +131,10 @@ async function loadEvents() {
     const response = await fetch("/api/events");
     if (!response.ok) throw new Error("Could not load events.");
     state.events = await response.json();
+    const cinemaResponse = await fetch("/api/cinemas");
+    if (!cinemaResponse.ok) throw new Error("Could not load cinema locations.");
+    state.cinemas = await cinemaResponse.json();
+    renderCinemaFilter();
     const featuredEvent = state.events.find((event) => event.featured);
     if (featuredEvent) {
       document.querySelector(".hero-image").style.backgroundImage = `url("${featuredEvent.imageUrl}")`;
@@ -140,6 +146,79 @@ async function loadEvents() {
     eventGrid.innerHTML = '<div class="empty-state">We couldn’t load events right now. Please refresh to try again.</div>';
     showToast(error.message, true);
   }
+}
+
+function renderCinemaFilter() {
+  const filter = document.querySelector("#cinema-filter");
+  const select = document.querySelector("#cinema-select");
+  document.querySelector("#cinema-data-note").hidden = state.category !== "Movies";
+  const selected = state.cinemaId;
+  const cinemas = state.cinemas.filter((cinema) =>
+    state.city === "All cities" || cinema.city === state.city);
+  filter.hidden = state.category !== "Movies";
+  select.innerHTML = '<option value="">All cinemas</option>' + cinemas
+    .map((cinema) => `<option value="${cinema.id}">${escapeHtml(cinema.name)} · ${escapeHtml(cinema.area)}</option>`)
+    .join("");
+  select.value = cinemas.some((cinema) => String(cinema.id) === String(selected)) ? selected : "";
+  state.cinemaId = select.value;
+}
+
+function distanceInKm(latitude1, longitude1, latitude2, longitude2) {
+  const radians = (degrees) => degrees * Math.PI / 180;
+  const latitudeDelta = radians(latitude2 - latitude1);
+  const longitudeDelta = radians(longitude2 - longitude1);
+  const value = Math.sin(latitudeDelta / 2) ** 2
+    + Math.cos(radians(latitude1)) * Math.cos(radians(latitude2))
+    * Math.sin(longitudeDelta / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+function findNearbyCinema() {
+  if (!navigator.geolocation) {
+    showToast("Location is not available in this browser.", true);
+    return;
+  }
+  const button = document.querySelector("#nearby-button");
+  button.disabled = true;
+  button.textContent = "Locating…";
+  navigator.geolocation.getCurrentPosition((position) => {
+    const { latitude, longitude } = position.coords;
+    const nearest = state.cinemas.map((cinema) => ({
+      ...cinema,
+      distance: distanceInKm(latitude, longitude, cinema.latitude, cinema.longitude),
+    })).sort((first, second) => first.distance - second.distance)[0];
+    button.disabled = false;
+    button.innerHTML = "◎ <span>Near me</span>";
+    if (nearest?.distance > 100) {
+      showToast("No listed cinema is within 100 km. Choose a city to browse available locations.", true);
+      return;
+    }
+    if (!nearest) {
+      showToast("No cinema locations are available yet.", true);
+      return;
+    }
+    state.city = nearest.city;
+    state.cinemaId = String(nearest.id);
+    state.category = "Movies";
+    document.querySelector("#city-select").value = nearest.city;
+    document.querySelectorAll(".category").forEach((item) =>
+      item.classList.toggle("active", item.dataset.category === "Movies"));
+    renderCinemaFilter();
+    document.querySelector("#cinema-select").value = state.cinemaId;
+    state.dateFilter = "all";
+    document.querySelectorAll(".date-filter").forEach((item) =>
+      item.classList.toggle("active", item.dataset.date === "all"));
+    renderEvents();
+    document.querySelector("#events-section").scrollIntoView({ behavior: "smooth" });
+    showToast(`${nearest.name} · ${nearest.distance.toFixed(1)} km away`);
+  }, (error) => {
+    button.disabled = false;
+    button.innerHTML = "◎ <span>Near me</span>";
+    const message = error.code === error.PERMISSION_DENIED
+      ? "Allow location access to find nearby cinemas."
+      : "Could not determine your location. Choose a city instead.";
+    showToast(message, true);
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
 }
 
 function updateBookingTotal() {
@@ -243,7 +322,6 @@ async function submitBooking(event) {
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || result.message || "Booking failed. Please try again.");
     state.currentHold = result;
-    state.paymentOutcome = true;
     renderPayment(result);
     await loadEvents();
   } catch (error) {
@@ -256,23 +334,18 @@ async function submitBooking(event) {
 function renderPayment(hold, message = "") {
   state.currentHold = hold;
   if (state.holdTimer) window.clearInterval(state.holdTimer);
-  const paymentFailed = hold.status === "PAYMENT_FAILED";
   bookingContent.innerHTML = `
     <div class="checkout-body">
       <p class="checkout-kicker">STEP 2 OF 2 · SECURE CHECKOUT</p>
       <h2>Make it official.</h2>
-      <p class="checkout-subtitle">Your seats are on hold while you complete checkout. This demo uses a mock gateway and will not charge you.</p>
+      <p class="checkout-subtitle">Your seats are on hold while you complete checkout. Payment is securely processed by Razorpay.</p>
       <div class="hold-clock">◷ <span>Seat hold expires in</span> <strong id="hold-countdown">05:00</strong></div>
       <div class="checkout-layout">
         <section class="checkout-card">
-          <h3>Payment method</h3>
-          <div class="mock-warning"><span>ⓘ</span><span><b>Demo checkout</b><br>No card details are collected. Choose an outcome to test the flow.</span></div>
-          <div class="mock-options">
-            <button type="button" class="mock-option ${state.paymentOutcome ? "active" : ""}" data-outcome="success">✓ Simulate success</button>
-            <button type="button" class="mock-option ${state.paymentOutcome ? "" : "active"}" data-outcome="failure">↗ Simulate decline</button>
-          </div>
+          <h3>Razorpay secure checkout</h3>
+          <div class="payment-security-note"><span>ⓘ</span><span><b>Secure payment</b><br>Card and UPI details are entered only in Razorpay Checkout, never on this site.</span></div>
           ${message ? `<p class="payment-error" role="alert">${escapeHtml(message)}</p>` : ""}
-          <button class="button button-primary" id="pay-button" type="button">Pay ${currency.format(hold.totalAmount)} <span aria-hidden="true">↗</span></button>
+          <button class="button button-primary" id="pay-button" type="button">Continue to Razorpay · ${currency.format(hold.totalAmount)} <span aria-hidden="true">↗</span></button>
         </section>
         <aside class="checkout-card">
           <h3>Order summary</h3>
@@ -284,14 +357,7 @@ function renderPayment(hold, message = "") {
         </aside>
       </div>
     </div>`;
-  bookingContent.querySelectorAll(".mock-option").forEach((option) => {
-    option.addEventListener("click", () => {
-      state.paymentOutcome = option.dataset.outcome === "success";
-      bookingContent.querySelectorAll(".mock-option").forEach((item) =>
-        item.classList.toggle("active", item === option));
-    });
-  });
-  bookingContent.querySelector("#pay-button").addEventListener("click", processMockPayment);
+  bookingContent.querySelector("#pay-button").addEventListener("click", openRazorpayCheckout);
   updateHoldCountdown();
   state.holdTimer = window.setInterval(updateHoldCountdown, 1000);
 }
@@ -316,39 +382,110 @@ function updateHoldCountdown() {
   }
 }
 
-async function processMockPayment() {
+async function openRazorpayCheckout() {
   const button = bookingContent.querySelector("#pay-button");
   button.disabled = true;
-  button.textContent = "Processing...";
+  button.textContent = "Preparing secure checkout…";
   try {
-    const response = await fetch(`/api/bookings/${state.currentHold.bookingId}/mock-payment`, {
+    const response = await fetch(`/api/bookings/${state.currentHold.bookingId}/payment-order`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ simulateSuccess: state.paymentOutcome }),
+      headers: { "X-Booking-Token": state.currentHold.reservationToken || "" },
     });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || result.message || "Payment could not be processed.");
-    if (result.status === "CONFIRMED") {
-      if (state.holdTimer) window.clearInterval(state.holdTimer);
-      renderTicket({ ...result, customerName: state.currentHold.customerName,
-        customerEmail: state.currentHold.customerEmail, startsAt: state.currentEvent.startsAt,
-        venue: state.currentEvent.venue });
+    const order = await response.json();
+    if (!response.ok) throw new Error(order.detail || order.message || "Could not start Razorpay checkout.");
+    if (order.status === "EXPIRED") {
+      showToast("Your seat hold expired. Select seats again.", true);
+      bookingDialog.close();
       await loadEvents();
       return;
     }
-    if (result.status === "EXPIRED") {
-      if (state.holdTimer) window.clearInterval(state.holdTimer);
-      bookingContent.innerHTML = `<div class="confirmation"><div class="confirmation-mark">!</div><p class="section-kicker">HOLD EXPIRED</p><h2>Those seats got away.</h2><p>Your seat hold expired before checkout completed. Please select seats again.</p><button class="button button-primary" id="close-expired">Back to events</button></div>`;
-      bookingContent.querySelector("#close-expired").addEventListener("click", () => bookingDialog.close());
-      await loadEvents();
-      return;
+    if (!order.keyId || !order.orderId || !window.Razorpay) {
+      throw new Error("Razorpay is unavailable. Check your server API keys and internet connection.");
     }
-    renderPayment(state.currentHold, "The mock gateway declined this attempt. Your seats remain on hold; try success or retry before the timer ends.");
+    const checkout = new window.Razorpay({
+      key: order.keyId,
+      amount: order.amountPaise,
+      currency: order.currency,
+      name: "Showtime",
+      description: order.eventTitle,
+      order_id: order.orderId,
+      prefill: {
+        name: state.currentHold.customerName,
+        email: state.currentHold.customerEmail,
+      },
+      theme: { color: "#ff5b50" },
+      handler: (payment) => confirmRazorpayPayment(payment),
+      modal: {
+        ondismiss: () => {
+          const currentButton = bookingContent.querySelector("#pay-button");
+          if (currentButton) {
+            currentButton.disabled = false;
+            currentButton.textContent = `Continue to Razorpay · ${currency.format(state.currentHold.totalAmount)}`;
+          }
+        },
+      },
+    });
+    checkout.on("payment.failed", (failure) => {
+      const currentButton = bookingContent.querySelector("#pay-button");
+      if (currentButton) {
+        currentButton.disabled = false;
+        currentButton.textContent = `Retry Razorpay checkout · ${currency.format(state.currentHold.totalAmount)}`;
+      }
+      const reason = failure.error?.description || "Payment failed. You can try again before your seat hold expires.";
+      bookingContent.querySelector(".checkout-card").insertAdjacentHTML(
+        "beforeend", `<p class="payment-error" role="alert">${escapeHtml(reason)}</p>`);
+    });
+    checkout.open();
   } catch (error) {
     button.disabled = false;
-    button.textContent = `Pay ${currency.format(state.currentHold.totalAmount)}`;
-    showToast(error.message, true);
+    button.textContent = `Continue to Razorpay · ${currency.format(state.currentHold.totalAmount)}`;
+    renderPayment(state.currentHold, error.message);
   }
+}
+
+async function confirmRazorpayPayment(payment) {
+  try {
+    const response = await fetch(`/api/bookings/${state.currentHold.bookingId}/payment-confirmation`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Booking-Token": state.currentHold.reservationToken || "",
+      },
+      body: JSON.stringify({
+        paymentId: payment.razorpay_payment_id,
+        orderId: payment.razorpay_order_id,
+        signature: payment.razorpay_signature,
+      }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || result.message || "Could not verify your Razorpay payment.");
+    if (state.holdTimer) window.clearInterval(state.holdTimer);
+    if (result.status === "CONFIRMED") {
+      renderTicket(result);
+      await loadEvents();
+    } else if (result.status === "REFUNDED") {
+      renderPaymentResult("Payment received after the seats were released.", "Your payment was automatically refunded by Razorpay.");
+      await loadEvents();
+    } else if (result.status === "REFUND_PENDING" || result.status === "REFUND_PROCESSING") {
+      renderPaymentResult("Payment received after the seats were released.", "Your refund is being processed. Contact support with the booking reference if it does not arrive.");
+      await loadEvents();
+    } else {
+      throw new Error("The payment was not confirmed. Check My bookings before trying again.");
+    }
+  } catch (error) {
+    renderPayment(state.currentHold, error.message);
+  }
+}
+
+function renderPaymentResult(title, message) {
+  bookingContent.innerHTML = `
+    <div class="confirmation">
+      <div class="confirmation-mark">!</div><p class="section-kicker">PAYMENT UPDATE</p>
+      <h2>${escapeHtml(title)}</h2><p>${escapeHtml(message)}</p>
+      <div class="confirmation-ticket">Booking #${state.currentHold.bookingId}<br>${escapeHtml(state.currentHold.eventTitle)}</div>
+      <button class="button button-primary" id="close-payment-result">Back to events</button>
+    </div>`;
+  bookingContent.querySelector("#close-payment-result").addEventListener("click", () => bookingDialog.close());
 }
 
 function renderTicket(booking) {
@@ -531,6 +668,8 @@ document.querySelector("#categories").addEventListener("click", (event) => {
   document.querySelectorAll(".category").forEach((item) => item.classList.remove("active"));
   button.classList.add("active");
   state.category = button.dataset.category;
+  state.cinemaId = "";
+  renderCinemaFilter();
   renderEvents();
 });
 document.querySelector("#search-input").addEventListener("input", (event) => {
@@ -539,6 +678,12 @@ document.querySelector("#search-input").addEventListener("input", (event) => {
 });
 document.querySelector("#city-select").addEventListener("change", (event) => {
   state.city = event.target.value;
+  state.cinemaId = "";
+  renderCinemaFilter();
+  renderEvents();
+});
+document.querySelector("#cinema-select").addEventListener("change", (event) => {
+  state.cinemaId = event.target.value;
   renderEvents();
 });
 document.querySelector("#date-filters").addEventListener("click", (event) => {
@@ -562,14 +707,17 @@ document.querySelector("#view-all-button").addEventListener("click", () => {
   state.search = "";
   state.dateFilter = "all";
   state.city = "All cities";
+  state.cinemaId = "";
   document.querySelector("#city-select").value = state.city;
   document.querySelector("#search-input").value = "";
   document.querySelectorAll(".category").forEach((item) => item.classList.toggle("active", item.dataset.category === "All"));
   document.querySelectorAll(".date-filter").forEach((item) => item.classList.toggle("active", item.dataset.date === "all"));
+  renderCinemaFilter();
   renderEvents();
 });
 document.querySelector("#sign-in-button").addEventListener("click", handleAccountButton);
 document.querySelector("#my-bookings-button").addEventListener("click", showBookingHistory);
+document.querySelector("#nearby-button").addEventListener("click", findNearbyCinema);
 document.querySelector("#close-dialog").addEventListener("click", () => bookingDialog.close());
 document.querySelector("#close-account").addEventListener("click", () => accountDialog.close());
 document.querySelector("#close-history").addEventListener("click", () => historyDialog.close());

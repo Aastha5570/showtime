@@ -26,6 +26,7 @@
           <option>Mumbai</option><option>Bengaluru</option><option>All cities</option>
         </select><span class="chevron">⌄</span>
       </label>
+      <button class="nearby-button" id="nearby-button" type="button" aria-label="Find cinemas near me">◎ <span>Near me</span></button>
       <button class="bookings-button" id="my-bookings-button">My bookings</button>
       <button class="avatar-button" id="sign-in-button" aria-label="Sign in">A</button>
     </div>
@@ -71,7 +72,11 @@
             <option value="price-high">Price: high to low</option>
           </select>
         </label>
+        <label class="cinema-filter" id="cinema-filter" hidden>Cinema
+          <select id="cinema-select"><option value="">All cinemas</option></select>
+        </label>
       </div>
+      <p class="cinema-data-note" id="cinema-data-note" hidden>Sample cinema schedules for local development. Connect an authorized cinema/showtime feed to publish live inventory.</p>
     </section>
 
     <section class="events-section page-width" id="events-section">
@@ -110,6 +115,7 @@
     <div id="history-content"></div>
   </dialog>
   <div class="toast" id="toast" role="status"></div>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

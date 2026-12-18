@@ -13,22 +13,30 @@ import jakarta.validation.constraints.Size;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api")
 public class EventController {
 	private final EventBookingService eventBookingService;
+	private final RazorpayPaymentService razorpayPaymentService;
 	private final AuthService authService;
+	private final BookingRepository bookingRepository;
 
-	public EventController(EventBookingService eventBookingService, AuthService authService) {
+	public EventController(EventBookingService eventBookingService, RazorpayPaymentService razorpayPaymentService,
+			AuthService authService, BookingRepository bookingRepository) {
 		this.eventBookingService = eventBookingService;
+		this.razorpayPaymentService = razorpayPaymentService;
 		this.authService = authService;
+		this.bookingRepository = bookingRepository;
 	}
 
 	@GetMapping("/events")
@@ -49,10 +57,21 @@ public class EventController {
 		return ResponseEntity.created(URI.create("/api/bookings/" + hold.bookingId())).body(hold);
 	}
 
-	@PostMapping("/bookings/{bookingId}/mock-payment")
-	public EventBookingService.PaymentResult mockPayment(@PathVariable Long bookingId,
-			@Valid @RequestBody MockPaymentRequest request) {
-		return eventBookingService.processMockPayment(bookingId, request.simulateSuccess());
+	@PostMapping("/bookings/{bookingId}/payment-order")
+	public RazorpayPaymentService.PaymentOrder createPaymentOrder(@PathVariable Long bookingId,
+			@RequestHeader(name = "X-Booking-Token", required = false) String bookingToken,
+			HttpServletRequest request) {
+		authorizeBooking(bookingId, bookingToken, request);
+		return razorpayPaymentService.createOrder(bookingId);
+	}
+
+	@PostMapping("/bookings/{bookingId}/payment-confirmation")
+	public RazorpayPaymentService.PaymentReceipt confirmPayment(@PathVariable Long bookingId,
+			@RequestHeader(name = "X-Booking-Token", required = false) String bookingToken,
+			@Valid @RequestBody RazorpayPaymentService.CheckoutConfirmation confirmation,
+			HttpServletRequest request) {
+		authorizeBooking(bookingId, bookingToken, request);
+		return razorpayPaymentService.confirmCheckout(bookingId, confirmation);
 	}
 
 	@GetMapping("/bookings/mine")
@@ -72,6 +91,19 @@ public class EventController {
 			@NotEmpty @Size(max = 8) List<@Pattern(regexp = "^[A-J](?:[1-9]|1[0-2])$") String> seats) {
 	}
 
-	private record MockPaymentRequest(@NotNull Boolean simulateSuccess) {
+	private void authorizeBooking(Long bookingId, String bookingToken, HttpServletRequest request) {
+		Booking booking = bookingRepository.findById(bookingId)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+		if (booking.hasReservationToken(bookingToken)) {
+			return;
+		}
+		HttpSession session = request.getSession(false);
+		if (session != null && session.getAttribute(AuthController.ACCOUNT_ID_SESSION_KEY) instanceof Long accountId
+				&& authService.getAccount(accountId).getEmail().equalsIgnoreCase(booking.getCustomerEmail())) {
+			return;
+		}
+		throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+				"Provide the booking token or sign in with the booking email");
 	}
+
 }

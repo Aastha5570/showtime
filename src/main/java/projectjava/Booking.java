@@ -48,14 +48,23 @@ public class Booking {
 	@Column(name = "payment_reference", length = 80)
 	private String paymentReference;
 
+	@Column(name = "gateway_order_id", length = 80)
+	private String gatewayOrderId;
+
 	@Column(name = "paid_at")
 	private LocalDateTime paidAt;
+
+	@Column(name = "refund_reference", length = 80)
+	private String refundReference;
+
+	@Column(name = "reservation_token_hash", length = 64)
+	private String reservationTokenHash;
 
 	protected Booking() {
 	}
 
 	public Booking(Event event, String customerName, String customerEmail, BigDecimal totalAmount,
-			LocalDateTime holdExpiresAt) {
+			LocalDateTime holdExpiresAt, String reservationTokenHash) {
 		this.event = event;
 		this.customerName = customerName;
 		this.customerEmail = customerEmail;
@@ -63,12 +72,32 @@ public class Booking {
 		this.createdAt = LocalDateTime.now();
 		this.holdExpiresAt = holdExpiresAt;
 		this.status = BookingStatus.RESERVED;
+		this.reservationTokenHash = reservationTokenHash;
 	}
 
 	public void confirmPayment(String paymentReference, LocalDateTime paidAt) {
 		this.status = BookingStatus.CONFIRMED;
 		this.paymentReference = paymentReference;
 		this.paidAt = paidAt;
+	}
+
+	public void markRefundPending(String paymentReference, LocalDateTime paidAt) {
+		this.status = BookingStatus.REFUND_PENDING;
+		this.paymentReference = paymentReference;
+		this.paidAt = paidAt;
+	}
+
+	public void markRefunded(String refundReference) {
+		this.status = BookingStatus.REFUNDED;
+		this.refundReference = refundReference;
+	}
+
+	public void markRefundProcessing() {
+		this.status = BookingStatus.REFUND_PROCESSING;
+	}
+
+	public void setGatewayOrderId(String gatewayOrderId) {
+		this.gatewayOrderId = gatewayOrderId;
 	}
 
 	public void markPaymentFailed() {
@@ -115,7 +144,19 @@ public class Booking {
 		return paymentReference;
 	}
 
+	public String getGatewayOrderId() {
+		return gatewayOrderId;
+	}
+
 	public LocalDateTime getPaidAt() {
 		return paidAt;
+	}
+
+	public String getRefundReference() {
+		return refundReference;
+	}
+
+	public boolean hasReservationToken(String token) {
+		return BookingToken.matches(token, reservationTokenHash);
 	}
 }
