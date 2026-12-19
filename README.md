@@ -115,6 +115,24 @@ http://localhost:8080
 
 The application uses an embedded H2 database by default. Sample event listings are seeded on the first startup, and local data persists across restarts.
 
+## Deploy the Full App on Vercel
+
+Vercel's Container Runtime (currently in beta) can run the Spring Boot server and its bundled frontend together. This repository includes a root `Dockerfile` for that deployment; the app serves the frontend and `/api` endpoints from the same origin.
+
+1. Import this repository into Vercel and set the project root to the repository root.
+2. Select the **Container** framework preset if Vercel does not detect it automatically.
+3. Add these environment variables to the Vercel project. Use a MySQL database endpoint reachable from Vercel:
+
+   - `MYSQL_URL` — JDBC URL, for example `jdbc:mysql://<host>:3306/<database>?sslMode=REQUIRED`
+   - `MYSQL_USER` — database username
+   - `MYSQL_PASSWORD` — database password
+   - `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` — optional until payments are enabled
+   - `RAZORPAY_WEBHOOK_SECRET` — optional webhook verification secret
+
+4. Enable Vercel's Container Runtime beta / Fluid Compute if prompted, then deploy. The container listens on port `80` and starts with the `vercel` Spring profile.
+
+The Vercel profile requires MySQL credentials at startup. The database user needs permission to create tables on first startup; the app schema and shared login sessions are stored in MySQL. Do not use the local H2 file database for this deployment: Vercel containers can scale down or run multiple instances, and their local files are not persistent or shared. The database is a separate data service; the web app and API remain in this single Vercel deployment.
+
 ---
 
 ## 💳 Razorpay Integration
